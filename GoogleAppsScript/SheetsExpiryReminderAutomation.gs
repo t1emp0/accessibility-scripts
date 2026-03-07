@@ -1,10 +1,11 @@
-const TOTAL_ITEMS_CELL = "I1";
-const COL_DATE = 6;
-const START_ROW = 2;
-
 /**
  * @OnlyCurrentDoc
  */
+
+const SHEET_NAME = "Reminders";
+const START_ROW = 2;
+const COL_ITEM_NAME = 1;
+const COL_ADVANCE = 5;
 
 function createMenu() {
     const menu = SpreadsheetApp.getUi().createMenu("⚙️ Admin Settings");
@@ -62,7 +63,7 @@ function notifyViaMail() {
         let body = "Remember to update the following items:";
 
         for (const item of items[emailAddress]) {
-            body = body + "\n\t- " + item;
+            body += "\n\t- " + item;
         }
 
         console.log(emailAddress, subject, body);
@@ -71,12 +72,19 @@ function notifyViaMail() {
 }
 
 function getTodayItems() {
-    const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-    const numRows = sheet.getRange(TOTAL_ITEMS_CELL).getValue();
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+    if (!sheet) {
+        console.error(`Sheet "${SHEET_NAME}" not found`);
+        return {};
+    }
 
-    const COL_ITEM_NAME = 1;
+    // Compute number of rows dynamically
+    const numRows = sheet.getLastRow() - START_ROW + 1;
+    if (numRows <= 0) return {};
 
-    const data = sheet.getRange(START_ROW, COL_ITEM_NAME, numRows, COL_DATE - COL_ITEM_NAME + 1).getValues();
+    const numCols = COL_ADVANCE;
+
+    const data = sheet.getRange(START_ROW, COL_ITEM_NAME, numRows, numCols).getValues();
 
     const items = {};
     const today = new Date();
@@ -101,7 +109,7 @@ function getTodayItems() {
 
         if (alertDate.getTime() === today.getTime()) {
             const dueFormatted = Utilities.formatDate(dueDate, timeZone, 'E dd/MM/yyyy');
-            const itemText = `${itemName} [${advance} days remaining (due on ${dueFormatted})]`;
+            const itemText = `${itemName} [${advance} days remaining, due on ${dueFormatted}]`;
 
             if (!items[email]) items[email] = [];
             items[email].push(itemText);
