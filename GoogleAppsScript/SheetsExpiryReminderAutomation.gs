@@ -1,5 +1,5 @@
 const TOTAL_ITEMS_CELL = "I1";
-const DATE_COLUMN = 6;
+const COL_DATE = 6;
 const START_ROW = 2;
 
 /**
@@ -71,54 +71,40 @@ function notifyViaMail() {
 }
 
 function getTodayItems() {
-
-    // Column offset from column F (with alert date)
-    const COLUMN_OFFSET_ITEM_NAME = -5;
-    const COLUMN_OFFSET_DATE_MAIL = -3;
-    const COLUMN_OFFSET_ITEM_DUE = -2;
-    const COLUMN_OFFSET_ITEM_ADVANCE = -1;
-
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
     const numRows = sheet.getRange(TOTAL_ITEMS_CELL).getValue();
-    const data = sheet.getRange(START_ROW, DATE_COLUMN, numRows, 1).getValues();
 
+    const COL_ITEM_NAME = 1;
+
+    const data = sheet.getRange(START_ROW, COL_ITEM_NAME, numRows, COL_DATE - COL_ITEM_NAME + 1).getValues();
+
+    const items = {};
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const items = {};
+    const timeZone = Session.getScriptTimeZone();
 
     for (let i = 0; i < data.length; i++) {
+        const row = data[i];
+        const [itemName, , email, dueDays, advance] = row;
 
-        const mail = sheet.getRange(START_ROW, DATE_COLUMN)
-            .offset(i, COLUMN_OFFSET_DATE_MAIL).getValue();
+        // Skip incomplete rows
+        if (!itemName || !email || !dueDays || !advance) continue;
 
-        const item_name = sheet.getRange(START_ROW, DATE_COLUMN)
-            .offset(i, COLUMN_OFFSET_ITEM_NAME).getValue();
+        const dueDate = new Date(dueDays);
+        dueDate.setHours(0, 0, 0, 0);
 
-        const item_due_full = sheet.getRange(START_ROW, DATE_COLUMN)
-            .offset(i, COLUMN_OFFSET_ITEM_DUE).getValue();
+        // Compute alert date dynamically
+        const alertDate = new Date(dueDate);
+        alertDate.setDate(alertDate.getDate() - advance);
+        alertDate.setHours(0, 0, 0, 0);
 
-        const item_advance = sheet.getRange(START_ROW, DATE_COLUMN)
-            .offset(i, COLUMN_OFFSET_ITEM_ADVANCE).getValue();
+        if (alertDate.getTime() === today.getTime()) {
+            const dueFormatted = Utilities.formatDate(dueDate, timeZone, 'E dd/MM/yyyy');
+            const itemText = `${itemName} [${advance} days remaining (due on ${dueFormatted})]`;
 
-        const item_due_date = new Date(item_due_full);
-        item_due_date.setHours(0, 0, 0, 0);
-
-        const alert_date = new Date(item_due_date);
-        alert_date.setDate(alert_date.getDate() - item_advance);
-        alert_date.setHours(0, 0, 0, 0);
-
-        if (alert_date.getTime() === today.getTime()) {
-
-            const item_due = Utilities.formatDate(item_due_date, "GMT+2", 'E dd/MM/yyyy');
-
-            const item = item_name + " [" + item_advance + " days remaining (due on " + item_due + ")]";
-
-            if (items[mail]) {
-                items[mail].push(item);
-            } else {
-                items[mail] = [item];
-            }
+            if (!items[email]) items[email] = [];
+            items[email].push(itemText);
         }
     }
 
